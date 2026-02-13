@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ShopSystem.Common/ShopSystem.Common.csproj" />
+  <Project Path="ShopSystem.Console/ShopSystem.Console.csproj" />
+</Solution>
