@@ -1,43 +1,57 @@
-﻿using System;
-using System.Linq;
+﻿using System.Diagnostics;
 using ShopSystem.Common;
 
-Console.WriteLine("ONLINE STORE STARTUP");
+Console.WriteLine(" LAB 2: ASYNC & PARALLEL ");
 
-var productService = new ShopService<BaseProduct>();
-
-
-var phone = new Electronic("iPhone 15", 999.99m, "Apple", 12);
-var book = new Book("Kingdom of the Cursed", 12.50m, "Kerri Maniscalco");
+var service = new AsyncShopService<Electronic>("products.json");
+int count = 1000;
 
 
-book.OnPriceChanged += (msg) => Console.WriteLine($" {msg}");
+Console.WriteLine($"Generating {count} objects in parallel...");
+Stopwatch sw = Stopwatch.StartNew();
 
-productService.Create(phone);
-productService.Create(book);
-
-
-Console.WriteLine("\n Available Products:");
-foreach (var p in productService.ReadAll())
+Parallel.For(0, count, (i) =>
 {
-    Console.WriteLine(p.GetDescription());
-}
+    var item = Electronic.CreateNew();
+
+    service.CreateAsync(item).Wait();
+});
+
+sw.Stop();
+Console.WriteLine($"Created {count} items in {sw.ElapsedMilliseconds}ms");
 
 
-Console.WriteLine("\n Updating book price...");
-book.UpdatePrice(10.89m);
+var all = await service.ReadAllAsync();
+var prices = all.Select(p => p.Price).ToList();
+
+decimal min = prices.Min();
+decimal max = prices.Max();
+decimal avg = prices.Average();
+
+Console.WriteLine($"\nSTATISTICS:");
+Console.WriteLine($"Min Price: {min:C}");
+Console.WriteLine($"Max Price: {max:C}");
+Console.WriteLine($"Avg Price: {avg:C}");
 
 
-Console.WriteLine("\n Removing iPhone from inventory...");
-productService.Remove(phone);
+object syncLock = new object();
+int counter = 0;
+Parallel.For(0, 100, i => {
+    lock (syncLock)
+    {
+        counter++;
+    }
+});
+Console.WriteLine($"\nLock counter test: {counter} (expected 100)");
 
 
-Console.WriteLine("\n Final Inventory:");
-foreach (var p in productService.ReadAll())
-{
-    Console.WriteLine(p.GetDescription());
-}
+Console.WriteLine("\nPagination (Page 1, 5 items):");
+var page = await service.ReadAllAsync(1, 5);
+foreach (var item in page) Console.WriteLine(item.GetDescription());
 
-Console.WriteLine($"\nTotal products handled by system: {BaseProduct.TotalProductsCreated}");
-Console.WriteLine("\nPress any key to exit...");
+
+await service.SaveAsync();
+Console.WriteLine("\nData saved to products.json");
+
+Console.WriteLine("Press any key to exit...");
 Console.ReadKey();
